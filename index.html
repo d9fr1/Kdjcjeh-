@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>توصيل المسواك والمواد</title>
+<style>
+  /* Reset */
+  * { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', Tahoma, sans-serif;}
+  body { background:#f4f4f9; color:#333; }
+  h2 { text-align:center; margin:20px 0; color:#4b0082; }
+  /* Form container */
+  .container { max-width:900px; margin:20px auto; padding:20px; background:#fff; border-radius:10px; box-shadow:0 0 15px rgba(0,0,0,0.1);}
+  label { display:block; margin-top:10px; font-weight:bold; }
+  input, textarea, select { width:100%; padding:10px; margin-top:5px; border-radius:5px; border:1px solid #ccc; }
+  textarea { resize:none; }
+  /* Products */
+  .products { display:flex; flex-wrap:wrap; gap:20px; margin-top:20px; }
+  .product { flex:1 1 200px; background:#fafafa; border:1px solid #ddd; border-radius:10px; padding:15px; text-align:center; transition:0.3s; }
+  .product:hover { box-shadow:0 0 10px rgba(0,0,0,0.2); }
+  .product img { width:100px; height:100px; object-fit:cover; border-radius:10px; }
+  .product h3 { margin:10px 0; color:#4b0082; }
+  .product input { width:60px; text-align:center; margin-top:5px; }
+  /* Summary */
+  .summary { margin-top:20px; padding:15px; background:#eee; border-radius:10px; }
+  .summary p { margin:5px 0; font-weight:bold; }
+  /* Buttons */
+  button { padding:10px 20px; margin:10px 5px 0 0; border:none; border-radius:5px; cursor:pointer; font-weight:bold; }
+  .send { background:#4b0082; color:#fff; }
+  .approve { background:#28a745; color:#fff; }
+  .reject { background:#dc3545; color:#fff; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+
+<h2>توصيل المسواك والمواد</h2>
+<div class="container">
+
+  <!-- تسجيل الزبون -->
+  <div id="userForm">
+    <label>الاسم الكامل:</label>
+    <input type="text" id="name" placeholder="أدخل اسمك الكامل">
+    <label>رقم الهاتف:</label>
+    <input type="tel" id="phone" placeholder="077XXXXXXXX">
+    <label>العنوان / السكن:</label>
+    <input type="text" id="address" placeholder="عنوانك بالتفصيل">
+    <button class="send" onclick="saveUser()">حفظ البيانات</button>
+  </div>
+
+  <!-- اختيار المنتجات -->
+  <div id="productsSection" class="hidden">
+    <h3>اختر منتجاتك</h3>
+    <div class="products" id="productsList">
+      <!-- المنتجات سيتم إضافتها هنا بالـ JS -->
+    </div>
+
+    <label>ملاحظات إضافية:</label>
+    <textarea id="notes" rows="3" placeholder="اكتب طلبك الخاص أو ملاحظات"></textarea>
+
+    <div class="summary">
+      <p id="totalPrice">السعر الإجمالي: 0 دينار</p>
+      <p id="finalPrice">مع التوصيل: 0 دينار</p>
+    </div>
+
+    <button class="send" onclick="sendOrder()">إرسال الطلب</button>
+  </div>
+
+  <!-- إشعارات -->
+  <div id="statusMessage" class="hidden"></div>
+
+</div>
+
+<script>
+const BOT_TOKEN = "8343003579:AAGzwZAJRKEODRUNfCYEW0wqOMJouvzwWJo";
+const CHAT_ID = "7795740688";
+const DELIVERY_FEE = 1000;
+
+// بيانات المنتجات (يمكنك إضافة المزيد)
+const productsData = [
+  { name: "مسواك", price: 300, img: "https://i.imgur.com/1LkYxqT.png" },
+  { name: "طماطم", price: 500, img: "https://i.imgur.com/tomato.png" },
+  { name: "خيار", price: 400, img: "https://i.imgur.com/cucumber.png" }
+];
+
+// حفظ بيانات المستخدم
+function saveUser() {
+  const name = document.getElementById('name').value.trim();
+  const phone = document.getElementById('phone').value.trim();
+  const address = document.getElementById('address').value.trim();
+  if(!name || !phone || !address) { alert("الرجاء ملء جميع البيانات"); return; }
+  localStorage.setItem('user', JSON.stringify({name, phone, address}));
+  document.getElementById('userForm').classList.add('hidden');
+  document.getElementById('productsSection').classList.remove('hidden');
+  loadProducts();
+}
+
+// تحميل المنتجات
+function loadProducts() {
+  const list = document.getElementById('productsList');
+  productsData.forEach((p, idx)=>{
+    const div = document.createElement('div');
+    div.className = 'product';
+    div.innerHTML = `
+      <img src="${p.img}" alt="${p.name}">
+      <h3>${p.name}</h3>
+      <p>السعر: ${p.price} دينار</p>
+      <label>الكمية:</label>
+      <input type="number" id="qty${idx}" min="0" value="0">
+    `;
+    list.appendChild(div);
+  });
+}
+
+// تحديث الأسعار
+function calculateTotal() {
+  let total = 0;
+  productsData.forEach((p, idx)=>{
+    const qty = parseInt(document.getElementById('qty'+idx).value) || 0;
+    total += qty * p.price;
+  });
+  document.getElementById('totalPrice').innerText = "السعر الإجمالي: " + total + " دينار";
+  document.getElementById('finalPrice').innerText = "مع التوصيل: " + (total + DELIVERY_FEE) + " دينار";
+  return total;
+}
+
+// إرسال الطلب
+function sendOrder() {
+  const user = JSON.parse(localStorage.getItem('user'));
+  if(!user) { alert("الرجاء تسجيل البيانات أولاً"); return; }
+
+  const orderItems = [];
+  productsData.forEach((p, idx)=>{
+    const qty = parseInt(document.getElementById('qty'+idx).value) || 0;
+    if(qty>0) orderItems.push(`${p.name} × ${qty} = ${qty*p.price} دينار`);
+  });
+  if(orderItems.length === 0) { alert("اختر منتجاً واحداً على الأقل"); return; }
+
+  const notes = document.getElementById('notes').value;
+  const total = calculateTotal();
+  const final = total + DELIVERY_FEE;
+
+  // الحصول على الموقع الجغرافي
+  if(navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(pos=>{
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      const locationLink = `https://www.google.com/maps?q=${lat},${lon}`;
+
+      // رسالة الطلب للبوت
+      const message = `
+🛒 طلب جديد
+الاسم: ${user.name}
+الهاتف: ${user.phone}
+العنوان: ${user.address}
+المنتجات:
+${orderItems.join("\n")}
+ملاحظات: ${notes}
+السعر الإجمالي: ${total} دينار
+مع التوصيل: ${final} دينار
+الموقع: ${locationLink}
+      `;
+
+      fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,{
+        method:"POST",
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({chat_id:CHAT_ID, text:message})
+      }).then(res=>{
+        alert("تم إرسال الطلب بنجاح، سيتم التواصل معك من خلال البوت.");
+      }).catch(err=>{
+        alert("حدث خطأ أثناء إرسال الطلب: "+err);
+      });
+
+    }, err=>{
+      alert("تعذر الوصول إلى موقعك: "+err.message);
+    });
+  } else { alert("متصفحك لا يدعم تحديد الموقع"); }
+}
+
+// تحديث الأسعار عند تغيير الكمية
+setInterval(calculateTotal, 500);
+</script>
+
+</body>
+</html>
